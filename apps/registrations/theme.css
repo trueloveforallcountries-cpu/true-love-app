@@ -1,0 +1,73 @@
+/* Palette snapshot of the "modern" design register, minted when the theme
+   was picked in the App preview and inlined verbatim into the deployed
+   shell after its default tokens. A snapshot on purpose: this app keeps
+   this palette until its theme is picked again, whatever the registers do
+   in the meantime. The accent is not in here — the shell derives every
+   accent token (including --accent-h) fresh at each bundle.
+   The dark face is scoped by the shell's data-scheme attribute rather than a
+   prefers-color-scheme media query, so it applies under a pinned display mode
+   too. Snapshots minted before that switch still carry the media form; the
+   bundler rewrites them on the way in. */
+/* g3-theme-hash: 641b60f3 */
+:root {
+  --color-background: oklch(97% 0.001 106.424);
+  --color-surface: #ffffff;
+  --color-raised: #ffffff;
+  --color-border-weak: oklch(97% 0.001 106.424);
+  --color-border: oklch(92.3% 0.003 48.717);
+  --shadow-sm-base: 0 1px 2px 0 rgb(0 0 0 / 0.035);
+  --shadow-base: 0 1px 2px 0 rgb(0 0 0 / 0.035);
+  --shadow-md-base: 0 1px 2px 0 rgb(0 0 0 / 0.035);
+  --shadow-lg-base: 0 1px 2px 0 rgb(0 0 0 / 0.035), 0 2px 6px -3px rgb(0 0 0 / 0.08);
+  --shadow-xl-base: 0 24px 48px -16px rgb(0 0 0 / 0.15);
+  --color-nav: var(--color-background);
+  --color-nav-line: transparent;
+  --theme-shadow-nav: 0 0 #0000;
+  --color-sheet: #ffffff;
+  --radius-content: 0.625rem;
+  --content-inset: 6px;
+  --content-inset-top: 2px;
+  --color-nav-rest: transparent;
+  --shadow-content: 0 0 0 1px rgb(0 0 0 / 0.05), 0 0 16px 0 rgb(0 0 0 / 0.06);
+  --radius-btn: 9999px;
+  --container-nav: none;
+  --theme-nav-selected: #ffffff;
+  --theme-nav-selected-text: oklch(21.6% 0.006 56.043);
+  --theme-shadow-nav-selected: 0 0 1px 0 rgb(0 0 0 / 0.16), 0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --type-title: 1.75rem;
+  --type-title-lh: 2.25rem;
+  --type-stat: 2rem;
+  --type-stat-lh: 2.5rem;
+}
+:root:where([data-scheme="dark"]) {
+  --color-background: oklch(14.5% 0 0);
+  --color-surface: oklch(20.5% 0 0);
+  --color-raised: oklch(20.5% 0 0);
+  --color-inset: rgb(255 255 255 / 0.05);
+  --color-primary: oklch(97% 0 0);
+  --color-secondary: oklch(70.8% 0 0);
+  --color-tertiary: oklch(55.6% 0 0);
+  --color-border-weak: rgb(255 255 255 / 0.08);
+  --color-border: rgb(255 255 255 / 0.14);
+  --color-border-strong: rgb(255 255 255 / 0.45);
+  --color-sheet: oklch(20.5% 0 0);
+  --shadow-content: 0 0 0 1px rgb(255 255 255 / 0.06), 0 0 16px 0 rgb(0 0 0 / 0.4);
+  --color-nav-rest: transparent;
+  --color-nav-line: transparent;
+  --shadow-sm-base: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-base: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-md-base: 0 1px 2px 0 rgb(0 0 0 / 0.35);
+  --shadow-lg-base: 0 1px 2px 0 rgb(0 0 0 / 0.35), 0 6px 16px -6px rgb(0 0 0 / 0.45);
+  --shadow-xl-base: 0 25px 50px -12px rgb(0 0 0 / 0.7);
+  --theme-nav-selected: oklch(26.9% 0 0);
+  --theme-nav-selected-text: oklch(97% 0 0);
+  --theme-shadow-nav-selected: 0 0 1px 0 rgb(0 0 0 / 0.32), 0 1px 2px 0 rgb(0 0 0 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.05);
+}
+@media (width < 48rem) {
+  :root {
+    --color-background: #ffffff;
+  }
+  :root:where([data-scheme="dark"]) {
+    --color-background: oklch(20.5% 0 0);
+  }
+}
