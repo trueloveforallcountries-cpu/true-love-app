@@ -1,0 +1,6 @@
+{"name": "Sync new form answers", "steps": [
+{"id": "start", "kind": "schedule", "label": "Every hour", "detail": "Checks the sheet for new form answers"},
+{"id": "read", "kind": "step", "label": "Read new sheet rows", "toolkit": "googlesheets", "tools": ["GOOGLESHEETS_BATCH_GET"], "code": ["fetch-sheet-rows"]},
+{"id": "save", "kind": "step", "label": "Add them to registrations", "code": ["save-new-registrations"]},
+{"id": "summary", "kind": "result", "label": "You get a list of new registrations"}
+]}
