@@ -1,0 +1,35 @@
+{
+	"kind": "spec",
+	"version": 1,
+	"appName": "True Love For All Countries Registrations",
+	"appSlug": "registrations",
+	"audience": "The team at True Love For All Countries who review new member registrations from the Google form.",
+	"jobs": [
+		"See every new registration from the form",
+		"Open one registration to read the full answers",
+		"Find a registration by name, country or email"
+	],
+	"theme": "modern",
+	"formFactor": "both",
+	"plannedPages": [
+		{
+			"name": "Home",
+			"url": "/",
+			"job": "Overview of recent registrations",
+			"icon": "LayoutDashboard"
+		},
+		{
+			"name": "Registrations",
+			"url": "/registrations",
+			"job": "See and search all registrations",
+			"icon": "Users"
+		},
+		{
+			"name": "Registration",
+			"url": "/registrations/:id",
+			"parent": "Registrations",
+			"job": "Read one registration in full",
+			"icon": "FileText"
+		}
+	]
+}
