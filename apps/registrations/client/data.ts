@@ -1,106 +1,20 @@
-// True Love For All Countries Registrations data: each hook reads or changes one table of the project database.
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { requireSupabase } from "./lib/supabase";
 
 export const TODAY = new Date().toISOString().slice(0, 10);
-
 export interface Registration {
-  id: string;
-  timestamp: string;
-  fullName: string;
-  whatsapp: string;
-  gender: string;
-  date: string;
-  email: string;
-  country: string;
-  regionCity: string;
-  occupation: string;
-  maritalStatus: string;
-  whyJoin: string;
-  emergencyContact: string;
-  declaration: string;
+ id:string; timestamp:string; fullName:string; whatsapp:string; gender:string; date:string;
+ email:string; country:string; regionCity:string; occupation:string; maritalStatus:string;
+ whyJoin:string; emergencyContact:string; declaration:string;
 }
-
-function useRecords<T>(table: string): T[] {
-	const { data } = useQuery({ queryKey: [table], queryFn: () => fetch(`/app-api/${table}`).then((r) => r.json()) });
-	return (data as T[] | undefined) ?? [];
-}
-
-/** A page size as the list route takes it (50 when unset, at most 500), so page n starts where page n - 1 ended. */
-function routePageSize(size: number): number {
-	return Math.min(Math.max(Math.floor(Number(size)) || 50, 1), 500);
-}
-
-async function readRoute<T>(url: string): Promise<T> {
-	const r = await fetch(url);
-	if (!r.ok) throw new Error(`GET ${url} failed: ${r.status}`);
-	return r.json();
-}
-
-function useRecordPage<T>(table: string, page: number, size: number): { rows: T[]; total: number } {
-	const n = routePageSize(size);
-	const at = Math.max(Math.floor(Number(page)) || 0, 0);
-	const { data } = useQuery({ queryKey: [table, "page", at, n], queryFn: () => readRoute<{ rows: T[]; total: number }>(`/app-api/${table}?limit=${n}&offset=${at * n}`), placeholderData: (previous) => previous });
-	return data ?? { rows: [], total: 0 };
-}
-
-function useRecordSearch<T>(table: string, q: string, limit: number): T[] {
-	const { data } = useQuery({ queryKey: [table, "search", q, limit], queryFn: () => readRoute<{ rows: T[] }>(`/app-api/${table}?limit=${limit}&q=${encodeURIComponent(q)}`), placeholderData: (previous) => previous });
-	return data?.rows ?? [];
-}
-
-function useRecordsBy<T>(table: string, column: string, value: string | number | null | undefined): T[] {
-	const key = value == null ? "" : String(value).trim();
-	const { data } = useQuery({ queryKey: [table, "by", column, key], enabled: key !== "", queryFn: () => readRoute<T[]>(`/app-api/${table}/by/${column}/${encodeURIComponent(key)}`) });
-	return key === "" ? [] : (data ?? []);
-}
-
-/** A write to one table's routes, then a refresh of that table's reads (the platform refreshes every read on its next change event too). */
-function useWrite(table: string): (method: "POST" | "PATCH" | "DELETE", id: string | null, body?: unknown) => Promise<unknown> {
-	const client = useQueryClient();
-	return async (method, id, body) => {
-		const r = await fetch(`/app-api/${table}${id === null ? "" : `/${encodeURIComponent(id)}`}`, {
-			method,
-			...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
-		});
-		if (!r.ok) throw new Error(`${method} /app-api/${table} failed: ${r.status}`);
-		await client.invalidateQueries({ queryKey: [table] });
-		return r.status === 204 ? null : r.json();
-	};
-}
-
-export function useRegistrations(): Registration[] {
-	return useRecords<Registration>("registrations");
-}
-/** One page of registrations, newest first, and how many rows there are: a long list reads this, not every row. */
-export function useRegistrationsPage(page = 0, size = 50): { rows: Registration[]; total: number } {
-	return useRecordPage<Registration>("registrations", page, size);
-}
-/** Up to `limit` rows of registrations whose text holds `q`, newest first; an empty `q` gives the newest. */
-export function useRegistrationsSearch(q: string, limit = 50): Registration[] {
-	return useRecordSearch<Registration>("registrations", q, limit);
-}
-/** The registrations rows whose email is `value`, read by its index; none while `value` is empty. */
-export function useRegistrationsByEmail(value: string | number | null | undefined): Registration[] {
-	return useRecordsBy<Registration>("registrations", "email", value);
-}
-/** The signed-in person's own registration, matched server-side to the authenticated account email. */
-export function useMyProfile(): Registration | null {
-	const { data } = useQuery({ queryKey: ["my-profile"], queryFn: () => readRoute<Registration | null>("/app-api/my-profile"), retry: false });
-	return data ?? null;
-}
-export function useCreateRegistration(): (input: Omit<Registration, "id">) => Promise<Registration> {
-	const write = useWrite("registrations");
-	return (input) => write("POST", null, input) as Promise<Registration>;
-}
-export function useUpdateRegistration(): (id: string, changes: Partial<Registration>) => Promise<void> {
-	const write = useWrite("registrations");
-	return async (id, changes) => {
-		await write("PATCH", id, changes);
-	};
-}
-export function useDeleteRegistration(): (id: string) => Promise<void> {
-	const write = useWrite("registrations");
-	return async (id) => {
-		await write("DELETE", id);
-	};
-}
+type DbRegistration={id:number;created_at:string;full_name:string;whatsapp:string|null;gender:string|null;date:string|null;email:string;country:string|null;region_city:string|null;occupation:string|null;marital_status:string|null;why_join:string|null;emergency_contact:string|null;declaration:string|null};
+function fromDb(r:DbRegistration):Registration{return {id:String(r.id),timestamp:r.created_at,fullName:r.full_name,whatsapp:r.whatsapp??"",gender:r.gender??"",date:r.date??"",email:r.email,country:r.country??"",regionCity:r.region_city??"",occupation:r.occupation??"",maritalStatus:r.marital_status??"",whyJoin:r.why_join??"",emergencyContact:r.emergency_contact??"",declaration:r.declaration??""};}
+function toDb(r:Partial<Registration>){const m:Record<string,string>={fullName:"full_name",whatsapp:"whatsapp",gender:"gender",date:"date",email:"email",country:"country",regionCity:"region_city",occupation:"occupation",maritalStatus:"marital_status",whyJoin:"why_join",emergencyContact:"emergency_contact",declaration:"declaration"};const out:Record<string,string|null>={};for(const [k,v] of Object.entries(r)){if(k in m&&v!==undefined)out[m[k]]=v||null;}return out;}
+export function useRegistrations():Registration[]{const {data=[]}=useQuery({queryKey:["registrations-owner"],queryFn:async()=>{const {data,error}=await requireSupabase().rpc("owner_registrations");if(error)throw error;return (data??[]).map((r:DbRegistration)=>fromDb(r));},retry:false});return data as Registration[];}
+export function useRegistrationsPage(page=0,size=50){const rows=useRegistrations();return {rows:rows.slice(page*size,(page+1)*size),total:rows.length};}
+export function useRegistrationsSearch(q:string,limit=50){const rows=useRegistrations();const term=q.trim().toLowerCase();return rows.filter(r=>[r.fullName,r.country,r.regionCity].some(v=>(v??"").toLowerCase().includes(term))).slice(0,limit);}
+export function useRegistrationsByEmail(value:string|number|null|undefined){const rows=useRegistrations();return value?rows.filter(r=>r.email.toLowerCase()===String(value).toLowerCase()):[];}
+export function useMyProfile():Registration|null{const {data}=useQuery({queryKey:["my-profile"],queryFn:async()=>{const {data,error}=await requireSupabase().rpc("get_my_registration");if(error)throw error;return data?fromDb(data as DbRegistration):null;},retry:false});return (data as Registration|null|undefined)??null;}
+export function useCreateRegistration(){const client=useQueryClient();return async(input:Omit<Registration,"id">)=>{const db=requireSupabase();const {data:auth,error:authError}=await db.auth.getUser();if(authError||!auth.user?.email)throw new Error("Sign in with your email before registering.");const payload=toDb(input);payload.user_id=auth.user.id;payload.email=auth.user.email;const {data,error}=await db.from("registrations").insert(payload).select("id,created_at,full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration").single();if(error)throw error;await client.invalidateQueries({queryKey:["my-profile"]});return fromDb(data as DbRegistration);};}
+export function useUpdateRegistration(){const client=useQueryClient();return async(id:string,changes:Partial<Registration>)=>{const {error}=await requireSupabase().from("registrations").update(toDb(changes)).eq("id",Number(id));if(error)throw error;await client.invalidateQueries({queryKey:["registrations-owner"]});await client.invalidateQueries({queryKey:["my-profile"]});};}
+export function useDeleteRegistration(){const client=useQueryClient();return async(id:string)=>{const {error}=await requireSupabase().from("registrations").delete().eq("id",Number(id));if(error)throw error;await client.invalidateQueries({queryKey:["registrations-owner"]});};}
