@@ -270,7 +270,7 @@ begin
   if p_body is null or char_length(trim(p_body)) not between 1 and 2000 then raise exception 'Message must be 1 to 2000 characters'; end if;
   v_a := least(v_me,p_other_member_id);
   v_b := greatest(v_me,p_other_member_id);
-  perform pg_advisory_xact_lock(v_a,v_b);
+  perform pg_advisory_xact_lock(pg_catalog.hashtextextended(v_a::text || ':' || v_b::text, 0));
   if not exists (
     select 1 from public.member_likes x join public.member_likes y
       on y.from_member_id=x.to_member_id and y.to_member_id=x.from_member_id
@@ -294,3 +294,8 @@ end;
 $$;
 revoke all on function public.send_match_message(bigint,text) from public, anon;
 grant execute on function public.send_match_message(bigint,text) to authenticated;
+
+
+-- Prevent bypassing the atomic chat RPC with direct table inserts.
+drop policy if exists messages_insert on public.match_messages;
+revoke insert on public.match_messages from authenticated;
