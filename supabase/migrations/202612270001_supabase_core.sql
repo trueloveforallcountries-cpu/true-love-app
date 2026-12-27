@@ -76,13 +76,24 @@ with (security_invoker = true) as
 select id, full_name, gender, country, region_city, occupation, marital_status
 from public.registrations;
 
+-- Members can see only whether a pair is paid, never another member's proof.
+create or replace view public.member_payment_status
+with (security_invoker = false) as
+select p.member_a_id, p.member_b_id, p.status, p.plan, p.expires_at
+from public.match_payments p
+where exists (
+  select 1 from public.registrations r
+  where r.user_id = auth.uid() and r.id in (p.member_a_id,p.member_b_id)
+);
+
 revoke all on public.registrations, public.member_likes, public.match_payments, public.match_messages from anon, authenticated;
 grant select (id,full_name,gender,country,region_city,occupation,marital_status,created_at) on public.registrations to authenticated;
 grant insert (user_id,full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration) on public.registrations to authenticated;
 grant update (full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration) on public.registrations to authenticated;
 grant select on public.member_directory to authenticated;
 grant select,insert,delete on public.member_likes to authenticated;
-grant select,insert on public.match_payments to authenticated;
+grant select,insert,update on public.match_payments to authenticated;
+grant select on public.member_payment_status to authenticated;
 grant select,insert on public.match_messages to authenticated;
 
 drop policy if exists registrations_read on public.registrations;
@@ -115,10 +126,7 @@ using (exists(select 1 from public.registrations r where r.id=from_member_id and
 
 drop policy if exists payments_read on public.match_payments;
 create policy payments_read on public.match_payments for select to authenticated
-using (
- public.is_true_love_owner()
- or exists(select 1 from public.registrations r where r.id in (member_a_id,member_b_id) and r.user_id=auth.uid())
-);
+using (public.is_true_love_owner());
 drop policy if exists payments_submit on public.match_payments;
 create policy payments_submit on public.match_payments for insert to authenticated
 with check (
