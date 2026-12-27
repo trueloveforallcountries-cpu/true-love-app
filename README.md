@@ -1,22 +1,25 @@
-# True Love — Cloudflare Pages scaffold
+# True Love — Supabase + Cloudflare Pages
 
-This repository now has a Vite + React entry point and a Cloudflare Pages-compatible static build target.
+This branch is an isolated migration workspace. The production `main` branch and the live Glide app are not changed.
 
-## Cloudflare Pages build settings
-
-- Framework preset: **React (Vite)** (or None with the same custom values)
-- Production branch: `main`
-- Root directory: `/` (repository root; leave the advanced root-directory field blank)
+## Frontend build
+- Framework: React (Vite)
+- Test branch: `cloudflare-pages-setup`
 - Build command: `npm run build`
-- Build output directory: `dist`
-- Build environment variable: `NODE_VERSION=22` (or use the current Pages default)
+- Output directory: `dist`
+- Root directory: repository root
+- Node: 22
 
-Do not add a DATABASE_URL as a build-time frontend variable. Database credentials belong only in server-side Pages/Worker secrets.
+## Supabase
+Configure these Cloudflare Pages build variables:
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
 
-## Important deployment blocker
+Use only the publishable key in browser code. Never expose a service-role key or database password.
 
-The exported Glide source imports an authentication module at both `apps/registrations/client/auth` and `apps/registrations/auth`, but neither runtime file is present in this repository. Only Glide-generated source declarations were available in the export. The UI calls `session.get()`, `session.state()`, `signIn()`, and `signOut()`; the Hono API uses the same missing auth integration to protect owner-only registration and payment-approval routes.
+Apply SQL migrations to a separate TEST Supabase project first. The new migration defines registrations, likes, matches, payment requests, messages, and row-level security. It does not automatically copy any data from Glide or Neon.
 
-A real authentication provider and its server-side verification adapter must be restored/configured before this project can be built and safely deployed. Do not replace this with a permissive mock: that would undermine owner-only access controls. The Hono API also needs to be mounted as a Pages Function/Worker and supplied with a server-side `DATABASE_URL` secret before the application can operate end-to-end.
+## Important
+The branch is not yet ready to deploy. The remaining pages still contain legacy `/app-api` calls and member-name selectors that must be replaced with Supabase queries tied to the verified signed-in user. Owner payment approval and privacy policies must be tested before launch.
 
-The build scaffold does not migrate data, connect to the live Glide app, or change Glide in any way. Keep the Glide app untouched until the replacement has been built, authenticated, connected to a separate/test database, and fully tested.
+Do not merge this branch into `main` or change the live Glide app until the replacement is fully tested and approved.
