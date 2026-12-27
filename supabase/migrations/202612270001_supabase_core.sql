@@ -206,3 +206,91 @@ where r.id = c.registration_id
     select 1 from public.registrations already_linked
     where already_linked.user_id = c.auth_user_id
   );
+
+
+-- Harden column privileges: members may edit only their pending payment details;
+-- only the verified owner may change approval state or expiry.
+revoke update on public.match_payments from authenticated;
+grant update (method, proof, plan) on public.match_payments to authenticated;
+grant update (status, approved_at, expires_at) on public.match_payments to authenticated;
+drop policy if exists payments_member_edit_pending on public.match_payments;
+create policy payments_member_edit_pending on public.match_payments for update to authenticated
+using (
+  status = 'pending'
+  and exists(select 1 from public.registrations r where r.id in (member_a_id,member_b_id) and r.user_id=auth.uid())
+)
+with check (
+  status = 'pending'
+  and approved_at is null and expires_at is null
+  and exists(select 1 from public.registrations r where r.id in (member_a_id,member_b_id) and r.user_id=auth.uid())
+);
+
+-- Private profile RPC: a member can retrieve only their own full registration.
+create or replace function public.get_my_registration()
+returns jsonb language sql stable security definer set search_path = ''
+as $$
+  select to_jsonb(r) - 'user_id'
+  from public.registrations r
+  where r.user_id = auth.uid()
+  limit 1;
+$$;
+revoke all on function public.get_my_registration() from public, anon;
+grant execute on function public.get_my_registration() to authenticated;
+
+-- Owner-only registration review. The UI never receives private rows from the
+-- public member directory; this RPC is protected by the database owner check.
+create or replace function public.owner_registrations()
+returns setof jsonb language sql stable security definer set search_path = ''
+as $$
+  select to_jsonb(r) - 'user_id'
+  from public.registrations r
+  where public.is_true_love_owner()
+  order by r.created_at desc;
+$$;
+revoke all on function public.owner_registrations() from public, anon;
+grant execute on function public.owner_registrations() to authenticated;
+
+-- Atomic chat send: serializes each pair, enforces reciprocal likes, allows
+-- exactly one opening message and one reply for free, then requires approved
+-- unexpired payment. The caller cannot choose another sender identity.
+create or replace function public.send_match_message(p_other_member_id bigint, p_body text)
+returns bigint language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_me bigint;
+  v_a bigint;
+  v_b bigint;
+  v_count integer;
+  v_last_sender bigint;
+  v_new_id bigint;
+begin
+  select r.id into v_me from public.registrations r where r.user_id = auth.uid();
+  if v_me is null then raise exception 'No member profile is linked to this account'; end if;
+  if p_other_member_id = v_me then raise exception 'Cannot message yourself'; end if;
+  if p_body is null or char_length(trim(p_body)) not between 1 and 2000 then raise exception 'Message must be 1 to 2000 characters'; end if;
+  v_a := least(v_me,p_other_member_id);
+  v_b := greatest(v_me,p_other_member_id);
+  perform pg_advisory_xact_lock(v_a,v_b);
+  if not exists (
+    select 1 from public.member_likes x join public.member_likes y
+      on y.from_member_id=x.to_member_id and y.to_member_id=x.from_member_id
+    where x.from_member_id=v_me and x.to_member_id=p_other_member_id
+  ) then raise exception 'You can message only a mutual match'; end if;
+  select count(*), (array_agg(sender_member_id order by created_at desc,id desc))[1]
+    into v_count,v_last_sender
+    from public.match_messages m where m.member_a_id=v_a and m.member_b_id=v_b;
+  if v_count < 2 then
+    if v_count = 1 and v_last_sender = v_me then raise exception 'Your match must reply before your next free message'; end if;
+  elsif not exists (
+    select 1 from public.match_payments p
+    where p.member_a_id=v_a and p.member_b_id=v_b
+      and p.status='confirmed' and p.expires_at > now()
+  ) then raise exception 'Payment approval is required to continue';
+  end if;
+  insert into public.match_messages(member_a_id,member_b_id,sender_member_id,body)
+  values(v_a,v_b,v_me,trim(p_body)) returning id into v_new_id;
+  return v_new_id;
+end;
+$$;
+revoke all on function public.send_match_message(bigint,text) from public, anon;
+grant execute on function public.send_match_message(bigint,text) to authenticated;
