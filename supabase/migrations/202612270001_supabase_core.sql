@@ -299,3 +299,10 @@ grant execute on function public.send_match_message(bigint,text) to authenticate
 -- Prevent bypassing the atomic chat RPC with direct table inserts.
 drop policy if exists messages_insert on public.match_messages;
 revoke insert on public.match_messages from authenticated;
+
+
+-- A member may edit profile details, but cannot reassign the account or alter
+-- the email identity used to link the registration to Supabase Auth.
+revoke update on public.registrations from authenticated;
+grant update (full_name,whatsapp,gender,date,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration)
+on public.registrations to authenticated;
