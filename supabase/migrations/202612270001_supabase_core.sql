@@ -4,8 +4,12 @@
 create or replace function public.is_true_love_owner()
 returns boolean language sql stable security definer set search_path = ''
 as $$
-  select lower(coalesce(auth.jwt() ->> 'email','')) = 'trueloveforallcountries@gmail.com'
-     and coalesce((auth.jwt() ->> 'email_verified')::boolean, false);
+  select exists (
+    select 1 from auth.users u
+    where u.id = auth.uid()
+      and lower(coalesce(u.email,'')) = 'trueloveforallcountries@gmail.com'
+      and u.email_confirmed_at is not null
+  );
 $$;
 revoke all on function public.is_true_love_owner() from public;
 grant execute on function public.is_true_love_owner() to authenticated;
@@ -161,10 +165,16 @@ create or replace function public.link_existing_registration_to_auth_user()
 returns trigger language plpgsql security definer set search_path = ''
 as $$
 begin
-  update public.registrations
+  update public.registrations r
      set user_id = new.id
-   where lower(trim(email)) = lower(trim(coalesce(new.email,'')))
-     and user_id is null;
+   where r.id = (
+     select r2.id
+     from public.registrations r2
+     where lower(trim(r2.email)) = lower(trim(coalesce(new.email,'')))
+       and r2.user_id is null
+     order by r2.created_at asc, r2.id asc
+     limit 1
+   );
   return new;
 end;
 $$;
@@ -175,3 +185,24 @@ after insert on auth.users
 for each row execute procedure public.link_existing_registration_to_auth_user();
 
 -- Owner approval is intentionally not available to ordinary members.
+
+
+-- Also link already-created, verified Supabase accounts to one matching legacy
+-- registration row. This preserves the registration form data and avoids
+-- requiring members to submit the form again.
+with candidates as (
+  select distinct on (lower(trim(r.email)))
+    r.id as registration_id, u.id as auth_user_id
+  from public.registrations r
+  join auth.users u on lower(trim(u.email)) = lower(trim(r.email))
+  where r.user_id is null and u.email_confirmed_at is not null
+  order by lower(trim(r.email)), r.created_at asc, r.id asc
+)
+update public.registrations r
+set user_id = c.auth_user_id
+from candidates c
+where r.id = c.registration_id
+  and not exists (
+    select 1 from public.registrations already_linked
+    where already_linked.user_id = c.auth_user_id
+  );
