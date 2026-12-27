@@ -78,7 +78,7 @@ from public.registrations;
 
 revoke all on public.registrations, public.member_likes, public.match_payments, public.match_messages from anon, authenticated;
 grant select (id,full_name,gender,country,region_city,occupation,marital_status,created_at) on public.registrations to authenticated;
-grant insert (full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration) on public.registrations to authenticated;
+grant insert (user_id,full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration) on public.registrations to authenticated;
 grant update (full_name,whatsapp,gender,date,email,country,region_city,occupation,marital_status,why_join,emergency_contact,declaration) on public.registrations to authenticated;
 grant select on public.member_directory to authenticated;
 grant select,insert,delete on public.member_likes to authenticated;
